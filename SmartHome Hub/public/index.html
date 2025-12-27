@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Smart Home Control</title>
+
+<style>
+  body {
+    font-family: Arial, sans-serif;
+    background-color: #f4f6f8;
+    margin: 0; padding: 0;
+    text-align: center;
+  }
+
+  h1, h2 { margin: 10px 0; }
+
+  #connection {
+    font-weight: bold;
+    margin-bottom: 20px;
+  }
+
+  .room, .power-box {
+    display: inline-block;
+    background: #fff;
+    border-radius: 12px;
+    padding: 20px;
+    margin: 10px;
+    box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+    width: 150px;
+  }
+
+  .bulb-icon {
+    width: 50px;
+    height: 50px;
+    background-color: gray;
+    border-radius: 50%;
+    margin: 10px auto;
+    box-shadow: inset -2px -2px 5px rgba(0,0,0,0.2);
+  }
+
+  .power-status {
+    font-size: 18px;
+    font-weight: bold;
+    padding: 10px;
+    border-radius: 8px;
+    margin-top: 10px;
+  }
+
+  .on { background-color: #c8ffc8; color: green; }
+  .off { background-color: #ffd6d6; color: red; }
+
+  .switch { position: relative; display: inline-block; width: 50px; height: 25px; }
+  .switch input { opacity: 0; width: 0; height: 0; }
+
+  .slider {
+    position: absolute; cursor: pointer;
+    top:0; left:0; right:0; bottom:0;
+    background-color:#ccc;
+    transition: .4s;
+    border-radius: 25px;
+  }
+
+  .slider:before {
+    position:absolute; content:"";
+    height:19px; width:19px;
+    left:3px; bottom:3px;
+    background:white;
+    transition:.4s;
+    border-radius:50%;
+  }
+
+  input:checked + .slider { background-color:#4caf50; }
+  input:checked + .slider:before { transform:translateX(25px); }
+
+</style>
+</head>
+
+<body>
+
+<h1>My Smart Home</h1>
+<p id="connection">ESP32: Checking...</p>
+
+<!-- LIGHT CONTROLS FIRST -->
+
+<!-- LIVING ROOM -->
+<div class="room">
+  <h2>Sitting Room</h2>
+  <div class="bulb-icon" id="bulb1"></div>
+  <label class="switch">
+    <input type="checkbox" id="livingBulb">
+    <span class="slider"></span>
+  </label>
+</div>
+
+<!-- BEDROOM -->
+<div class="room">
+  <h2>Bedroom</h2>
+  <div class="bulb-icon" id="bulb2"></div>
+  <label class="switch">
+    <input type="checkbox" id="bedroomBulb">
+    <span class="slider"></span>
+  </label>
+</div>
+
+<!-- SECURITY LIGHT -->
+<div class="room">
+  <h2>Security Light</h2>
+  <div class="bulb-icon" id="bulb3"></div>
+  <label class="switch">
+    <input type="checkbox" id="securityBulb">
+    <span class="slider"></span>
+  </label>
+</div>
+
+<!-- POWER STATUS AT THE END -->
+
+<div class="power-box">
+  <h2>Solar Power</h2>
+  <div id="solarStatus" class="power-status off">OFF</div>
+</div>
+
+<div class="power-box">
+  <h2>Utility Power</h2>
+  <div id="utilityStatus" class="power-status off">OFF</div>
+</div>
+
+<script>
+  const connection = document.getElementById("connection");
+  const ws = new WebSocket("ws://192.168.43.115:3000");
+  let lastMessageTime = Date.now();
+
+  setInterval(() => {
+    if (Date.now() - lastMessageTime > 3000) {
+      connection.innerHTML = "ESP32: OFFLINE";
+      connection.style.color = "red";
+    } else {
+      connection.innerHTML = "ESP32: ONLINE";
+      connection.style.color = "green";
+    }
+  }, 1000);
+
+  ws.onopen = () => console.log("WS Connected");
+
+  ws.onmessage = (msg) => {
+    const data = msg.data;
+    lastMessageTime = Date.now();
+    console.log("Received:", data);
+
+    // ---- Living Room ----
+    if (data === "STATE_LIVING_ON") { bulb1.style.backgroundColor = "yellow"; livingBulb.checked = true; }
+    if (data === "STATE_LIVING_OFF") { bulb1.style.backgroundColor = "gray"; livingBulb.checked = false; }
+
+    // ---- Bedroom ----
+    if (data === "STATE_BED_ON") { bulb2.style.backgroundColor = "yellow"; bedroomBulb.checked = true; }
+    if (data === "STATE_BED_OFF") { bulb2.style.backgroundColor = "gray"; bedroomBulb.checked = false; }
+
+    // ---- Security ----
+    if (data === "STATE_SEC_ON") { bulb3.style.backgroundColor = "yellow"; securityBulb.checked = true; }
+    if (data === "STATE_SEC_OFF") { bulb3.style.backgroundColor = "gray"; securityBulb.checked = false; }
+
+    // ---- SOLAR (LOW = ON) ----
+    if (data === "SOLAR_ON") {
+      solarStatus.innerHTML = "ON";
+      solarStatus.className = "power-status on";
+    }
+    if (data === "SOLAR_OFF") {
+      solarStatus.innerHTML = "OFF";
+      solarStatus.className = "power-status off";
+    }
+
+    // ---- UTILITY (LOW = ON) ----
+    if (data === "UTILITY_ON") {
+      utilityStatus.innerHTML = "ON";
+      utilityStatus.className = "power-status on";
+    }
+    if (data === "UTILITY_OFF") {
+      utilityStatus.innerHTML = "OFF";
+      utilityStatus.className = "power-status off";
+    }
+  };
+
+  // SEND TOGGLE COMMANDS
+  livingBulb.addEventListener("change", () => ws.send("TOGGLE_LIVING"));
+  bedroomBulb.addEventListener("change", () => ws.send("TOGGLE_BED"));
+  securityBulb.addEventListener("change", () => ws.send("TOGGLE_SEC"));
+
+  ws.onclose = () => { connection.innerHTML = "ESP32: OFFLINE"; connection.style.color = "red"; };
+  ws.onerror = () => { connection.innerHTML = "ESP32: OFFLINE"; connection.style.color = "red"; };
+</script>
+
+</body>
+</html>

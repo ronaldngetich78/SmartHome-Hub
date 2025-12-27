@@ -1,0 +1,47 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+  <title>ESP32 LED Control</title>
+  <style>
+    body { font-family: Arial; text-align: center; padding-top: 50px; }
+    button { font-size: 24px; padding: 15px 40px; margin: 20px; }
+  </style>
+</head>
+<body>
+  <h2>Control ESP32 LED</h2>
+
+  <button onclick="send('LED_ON')">Turn ON</button>
+  <button onclick="send('LED_OFF')">Turn OFF</button>
+
+  <h1 id="status">Waiting...</h1>
+
+  <script>
+    const ws = new WebSocket("ws://" + location.hostname + ":3000");
+
+    const status = document.getElementById("status");
+
+    let lastMessageTime = Date.now();
+
+    ws.onopen = () => console.log("Connected to server");
+
+    ws.onmessage = (msg) =>{
+     console.log("Received: " + msg.data);
+    
+    if (msg.data === "PIN_HIGH") {
+      status.innerHTML = "PIN 4: HIGH";
+      status.style.color = "green";
+    }
+
+    if (msg.data === "PIN_LOW") {
+      status.innerHTML = "PIN 4: LOW";
+      status.style.color = "red";
+    }
+  };
+     function send(cmd) {
+      ws.send(cmd);
+    }
+  </script>
+</body>
+</html>
+

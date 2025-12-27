@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Smart Home Control</title>
+<style>
+  body {
+    font-family: Arial, sans-serif;
+    background-color: #f4f6f8;
+    margin: 0;
+    padding: 0;
+    text-align: center;
+  }
+
+  h1, h2 {
+    margin: 10px 0;
+  }
+
+  #connection {
+    font-weight: bold;
+    margin-bottom: 20px;
+  }
+
+  .room {
+    display: inline-block;
+    background: #fff;
+    border-radius: 12px;
+    padding: 20px;
+    margin: 10px;
+    box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+    width: 150px;
+  }
+
+  .bulb-icon {
+    width: 50px;
+    height: 50px;
+    background-color: gray;
+    border-radius: 50%;
+    margin: 10px auto;
+    box-shadow: inset -2px -2px 5px rgba(0,0,0,0.2);
+  }
+
+  .switch {
+    position: relative;
+    display: inline-block;
+    width: 50px;
+    height: 25px;
+  }
+
+  .switch input {
+    opacity: 0;
+    width: 0;
+    height: 0;
+  }
+
+  .slider {
+    position: absolute;
+    cursor: pointer;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background-color: #ccc;
+    transition: 0.4s;
+    border-radius: 25px;
+  }
+
+  .slider:before {
+    position: absolute;
+    content: "";
+    height: 19px;
+    width: 19px;
+    left: 3px;
+    bottom: 3px;
+    background-color: white;
+    transition: 0.4s;
+    border-radius: 50%;
+  }
+
+  input:checked + .slider {
+    background-color: #4caf50;
+  }
+
+  input:checked + .slider:before {
+    transform: translateX(25px);
+  }
+
+</style>
+</head>
+<body>
+
+<h1>My Smart Home</h1>
+<p id="connection">ESP32: Checking...</p>
+
+<!-- LIVING ROOM -->
+<div class="room">
+  <h2>Sitting Room</h2>
+  <div class="bulb-icon" id="bulb1"></div>
+  <label class="switch">
+    <input type="checkbox" id="livingBulb">
+    <span class="slider"></span>
+  </label>
+</div>
+
+<!-- BEDROOM -->
+<div class="room">
+  <h2>Bedroom</h2>
+  <div class="bulb-icon" id="bulb2"></div>
+  <label class="switch">
+    <input type="checkbox" id="bedroomBulb">
+    <span class="slider"></span>
+  </label>
+</div>
+
+<!-- SECURITY LIGHT -->
+<div class="room">
+  <h2>Security Light</h2>
+  <div class="bulb-icon" id="bulb3"></div>
+  <label class="switch">
+    <input type="checkbox" id="securityBulb">
+    <span class="slider"></span>
+  </label>
+</div>
+
+<script>
+  const connection = document.getElementById("connection");
+  const ws = new WebSocket("ws://192.168.43.115:3000"); // replace with your server IP
+  let lastMessageTime = Date.now();
+
+  // ===== Online/Offline check =====
+  setInterval(() => {
+    if (Date.now() - lastMessageTime > 3000) {
+      connection.innerHTML = "ESP32: OFFLINE";
+      connection.style.color = "red";
+    } else {
+      connection.innerHTML = "ESP32: ONLINE";
+      connection.style.color = "green";
+    }
+  }, 1000);
+
+  // ===== WebSocket open =====
+  ws.onopen = () => console.log("Connected to server");
+
+  // ===== Handle messages from ESP32 =====
+  ws.onmessage = (msg) => {
+    const data = msg.data;
+    console.log("Received:", data);
+    lastMessageTime = Date.now();
+
+    // ===== Living Room =====
+    if (data === "STATE_LIVING_ON" || data === "LIVING_ON") {
+      document.getElementById("bulb1").style.backgroundColor = "yellow";
+      document.getElementById("livingBulb").checked = true;
+    }
+    if (data === "STATE_LIVING_OFF" || data === "LIVING_OFF") {
+      document.getElementById("bulb1").style.backgroundColor = "gray";
+      document.getElementById("livingBulb").checked = false;
+    }
+
+    // ===== Bedroom =====
+    if (data === "STATE_BED_ON" || data === "BED_ON") {
+      document.getElementById("bulb2").style.backgroundColor = "yellow";
+      document.getElementById("bedroomBulb").checked = true;
+    }
+    if (data === "STATE_BED_OFF" || data === "BED_OFF") {
+      document.getElementById("bulb2").style.backgroundColor = "gray";
+      document.getElementById("bedroomBulb").checked = false;
+    }
+
+    // ===== Security Light =====
+    if (data === "STATE_SEC_ON" || data === "SEC_ON") {
+      document.getElementById("bulb3").style.backgroundColor = "yellow";
+      document.getElementById("securityBulb").checked = true;
+    }
+    if (data === "STATE_SEC_OFF" || data === "SEC_OFF") {
+      document.getElementById("bulb3").style.backgroundColor = "gray";
+      document.getElementById("securityBulb").checked = false;
+    }
+  };
+
+  // ===== Send toggle commands =====
+  document.getElementById("livingBulb").addEventListener("change", (e) => {
+    ws.send("TOGGLE_LIVING");
+  });
+
+  document.getElementById("bedroomBulb").addEventListener("change", (e) => {
+    ws.send("TOGGLE_BED");
+  });
+
+  document.getElementById("securityBulb").addEventListener("change", (e) => {
+    ws.send("TOGGLE_SEC");
+  });
+
+  ws.onclose = () => {
+    connection.innerHTML = "ESP32: OFFLINE";
+    connection.style.color = "red";
+  };
+
+  ws.onerror = () => {
+    connection.innerHTML = "ESP32: OFFLINE";
+    connection.style.color = "red";
+  };
+</script>
+
+</body>
+</html>
